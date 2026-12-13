@@ -1,0 +1,250 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helper primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Validation Blueprints ---
+
+    function isValidUserAudioProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.eqPreset is string && data.eqPreset.size() >= 1 && data.eqPreset.size() <= 40 &&
+             data.eqBands is list && data.eqBands.size() == 5 &&
+             data.eqBands[0] is int && data.eqBands[1] is int && data.eqBands[2] is int &&
+             data.eqBands[3] is int && data.eqBands[4] is int &&
+             data.bassBoost is int && data.bassBoost >= 0 && data.bassBoost <= 100 &&
+             data.virtualizer is int && data.virtualizer >= 0 && data.virtualizer <= 100 &&
+             data.crossfadeSeconds is int && data.crossfadeSeconds >= 0 && data.crossfadeSeconds <= 12 &&
+             data.normalizeVolume is bool &&
+             data.gaplessPlayback is bool &&
+             data.audioQuality is string && data.audioQuality in ['LOW', 'NORMAL', 'HIGH', 'VERY_HIGH'] &&
+             data.autoVideoMode is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLikedTrack(data) {
+      return data.videoId is string && data.videoId.size() >= 1 && data.videoId.size() <= 64 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.artist is string && data.artist.size() >= 1 && data.artist.size() <= 120 &&
+             data.thumbnailUrl is string && data.thumbnailUrl.size() <= 500 &&
+             data.durationLabel is string && data.durationLabel.size() <= 20 &&
+             data.genre is string && data.genre.size() <= 60 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidUserPlaylist(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.description is string && data.description.size() <= 240 &&
+             data.coverStyle is string && data.coverStyle.size() >= 1 && data.coverStyle.size() <= 40 &&
+             data.trackVideoIds is list && data.trackVideoIds.size() <= 50 &&
+             (data.trackVideoIds.size() == 0 || data.trackVideoIds[0] is string) &&
+             data.tracksSummary is list && data.tracksSummary.size() <= 50 &&
+             (data.tracksSummary.size() == 0 || data.tracksSummary[0] is map) &&
+             (!('coverThumbBase64' in data) || (data.coverThumbBase64 is string && data.coverThumbBase64.size() <= 160000)) &&
+             (!('coverAspectRatio' in data) || (data.coverAspectRatio is string && data.coverAspectRatio.size() <= 16)) &&
+             (!('coverResolution' in data) || (data.coverResolution is string && data.coverResolution.size() <= 8)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBlendRoom(data, blendId) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.inviteCode is string && data.inviteCode == blendId &&
+             data.inviteCode.size() == 6 && data.inviteCode.matches('^[A-Z0-9]{6}$') &&
+             data.creatorUid is string && data.creatorUid.size() >= 1 && data.creatorUid.size() <= 128 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 4 &&
+             data.memberUids[0] is string &&
+             data.memberNames is list && data.memberNames.size() >= 1 && data.memberNames.size() <= 4 &&
+             data.memberNames[0] is string &&
+             data.compatibilityScore is int && data.compatibilityScore >= 0 && data.compatibilityScore <= 100 &&
+             data.sharedTracks is list && data.sharedTracks.size() <= 30 &&
+             (data.sharedTracks.size() == 0 || data.sharedTracks[0] is map) &&
+             data.joinOpen is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'eqPreset', 'eqBands', 'bassBoost',
+                         'virtualizer', 'crossfadeSeconds', 'normalizeVolume',
+                         'gaplessPlayback', 'audioQuality', 'autoVideoMode',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'photoUrl',
+                         'eqPreset', 'eqBands', 'bassBoost', 'virtualizer',
+                         'crossfadeSeconds', 'normalizeVolume', 'gaplessPlayback',
+                         'audioQuality', 'autoVideoMode', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserAudioProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserAudioProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'photoUrl',
+                         'eqPreset', 'eqBands', 'bassBoost', 'virtualizer',
+                         'crossfadeSeconds', 'normalizeVolume', 'gaplessPlayback',
+                         'audioQuality', 'autoVideoMode', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /likedTracks/{trackId} {
+        allow get: if isOwner(userId) && isValidId(trackId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(trackId) &&
+                         incoming().keys().hasAll([
+                           'videoId', 'title', 'artist', 'thumbnailUrl',
+                           'durationLabel', 'genre', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'videoId', 'title', 'artist', 'thumbnailUrl',
+                           'durationLabel', 'genre', 'createdAt'
+                         ]) &&
+                         isValidLikedTrack(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(trackId) &&
+                         isValidLikedTrack(incoming()) &&
+                         incoming().videoId == existing().videoId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'artist', 'thumbnailUrl', 'durationLabel', 'genre'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(trackId);
+      }
+
+      match /playlists/{playlistId} {
+        allow get: if isOwner(userId) && isValidId(playlistId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(playlistId) &&
+                         incoming().keys().hasAll([
+                           'name', 'description', 'coverStyle', 'trackVideoIds',
+                           'tracksSummary', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'name', 'description', 'coverStyle', 'trackVideoIds',
+                           'tracksSummary', 'coverThumbBase64', 'coverAspectRatio',
+                           'coverResolution', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidUserPlaylist(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(playlistId) &&
+                         isValidUserPlaylist(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'description', 'coverStyle', 'trackVideoIds',
+                           'tracksSummary', 'coverThumbBase64', 'coverAspectRatio',
+                           'coverResolution', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(playlistId);
+      }
+    }
+
+    match /blends/{blendId} {
+      // Single-doc get allowed for members OR when joining by knowing the 6-char invite code while joinOpen is true
+      allow get: if isSignedIn() && isValidId(blendId) &&
+                    (request.auth.uid in existing().memberUids || existing().joinOpen == true);
+
+      // List strictly scoped to blends the signed-in user belongs to
+      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(blendId) &&
+                       incoming().creatorUid == request.auth.uid &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().memberUids[0] == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'title', 'inviteCode', 'creatorUid', 'memberUids',
+                         'memberNames', 'compatibilityScore', 'sharedTracks',
+                         'joinOpen', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'title', 'inviteCode', 'creatorUid', 'memberUids',
+                         'memberNames', 'compatibilityScore', 'sharedTracks',
+                         'joinOpen', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidBlendRoom(incoming(), blendId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(blendId) &&
+                       isValidBlendRoom(incoming(), blendId) &&
+                       incoming().creatorUid == existing().creatorUid &&
+                       incoming().inviteCode == existing().inviteCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Existing member updates Blend content/settings
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'title', 'compatibilityScore', 'sharedTracks', 'joinOpen', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 2: New friend joins open Blend via invite code
+                         (
+                           existing().joinOpen == true &&
+                           !(request.auth.uid in existing().memberUids) &&
+                           existing().memberUids.size() < 4 &&
+                           incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                           incoming().memberUids.hasAll(existing().memberUids) &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'memberUids', 'memberNames', 'compatibilityScore', 'sharedTracks', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(blendId) && existing().creatorUid == request.auth.uid;
+    }
+  }
+}

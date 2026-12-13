@@ -1,0 +1,271 @@
+{
+  "entities": {
+    "UserAudioProfile": {
+      "title": "UserAudioProfile",
+      "description": "Authenticated user's profile and Spotify-like audio/equalizer settings.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in header and Blend rooms."
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional user email from Google Sign-In."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional profile avatar URL."
+        },
+        "eqPreset": {
+          "type": "string",
+          "description": "Active equalizer preset name."
+        },
+        "eqBands": {
+          "type": "array",
+          "description": "5-band equalizer levels in dB (-12 to +12) for 60Hz, 230Hz, 910Hz, 3.6kHz, 14kHz."
+        },
+        "bassBoost": {
+          "type": "integer",
+          "description": "Bass boost strength 0-100."
+        },
+        "virtualizer": {
+          "type": "integer",
+          "description": "Spatial virtualizer strength 0-100."
+        },
+        "crossfadeSeconds": {
+          "type": "integer",
+          "description": "Crossfade duration in seconds (0-12)."
+        },
+        "normalizeVolume": {
+          "type": "boolean",
+          "description": "Whether volume normalization is enabled."
+        },
+        "gaplessPlayback": {
+          "type": "boolean",
+          "description": "Whether gapless playback is enabled."
+        },
+        "audioQuality": {
+          "type": "string",
+          "enum": ["LOW", "NORMAL", "HIGH", "VERY_HIGH"],
+          "description": "Preferred streaming quality."
+        },
+        "autoVideoMode": {
+          "type": "boolean",
+          "description": "Whether tracks default to YouTube video view."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "eqPreset",
+        "eqBands",
+        "bassBoost",
+        "virtualizer",
+        "crossfadeSeconds",
+        "normalizeVolume",
+        "gaplessPlayback",
+        "audioQuality",
+        "autoVideoMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LikedTrack": {
+      "title": "LikedTrack",
+      "description": "A YouTube track liked by the user.",
+      "type": "object",
+      "properties": {
+        "videoId": {
+          "type": "string",
+          "description": "YouTube video ID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Track title."
+        },
+        "artist": {
+          "type": "string",
+          "description": "Artist or channel name."
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "description": "YouTube thumbnail URL."
+        },
+        "durationLabel": {
+          "type": "string",
+          "description": "Formatted track duration."
+        },
+        "genre": {
+          "type": "string",
+          "description": "Genre tag such as Türkçe Rap."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "videoId",
+        "title",
+        "artist",
+        "thumbnailUrl",
+        "durationLabel",
+        "genre",
+        "createdAt"
+      ]
+    },
+    "UserPlaylist": {
+      "title": "UserPlaylist",
+      "description": "User-authored playlist with optional AI-generated cover thumbnail.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Playlist name."
+        },
+        "description": {
+          "type": "string",
+          "description": "Short description."
+        },
+        "coverStyle": {
+          "type": "string",
+          "description": "Preset gradient/art key or CUSTOM_AI."
+        },
+        "trackVideoIds": {
+          "type": "array",
+          "description": "Ordered list of YouTube video IDs (max 50)."
+        },
+        "tracksSummary": {
+          "type": "array",
+          "description": "Embedded track metadata maps (max 50)."
+        },
+        "coverThumbBase64": {
+          "type": "string",
+          "description": "Optional compact Base64 JPEG thumbnail of AI-generated cover art."
+        },
+        "coverAspectRatio": {
+          "type": "string",
+          "description": "Selected aspect ratio label (e.g., 1:1, 16:9)."
+        },
+        "coverResolution": {
+          "type": "string",
+          "description": "Selected resolution tier (1K, 2K, 4K)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "coverStyle",
+        "trackVideoIds",
+        "tracksSummary",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BlendRoom": {
+      "title": "BlendRoom",
+      "description": "Collaborative Spotify-style Blend taste-match playlist shared via 6-char invite code.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Blend room display title."
+        },
+        "inviteCode": {
+          "type": "string",
+          "description": "6-character alphanumeric invite code matching document ID."
+        },
+        "creatorUid": {
+          "type": "string",
+          "description": "UID of the Blend creator."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "List of participant UIDs (1 to 4)."
+        },
+        "memberNames": {
+          "type": "array",
+          "description": "List of participant display names (1 to 4, no PII)."
+        },
+        "compatibilityScore": {
+          "type": "integer",
+          "description": "Calculated taste compatibility percentage (0-100)."
+        },
+        "sharedTracks": {
+          "type": "array",
+          "description": "Blended track summary maps (max 30)."
+        },
+        "joinOpen": {
+          "type": "boolean",
+          "description": "Whether new friends can join using the invite code."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "title",
+        "inviteCode",
+        "creatorUid",
+        "memberUids",
+        "memberNames",
+        "compatibilityScore",
+        "sharedTracks",
+        "joinOpen",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAudioProfile" },
+      "description": "Private user profile and audio/equalizer settings scoped strictly to the owner."
+    },
+    "/users/{userId}/likedTracks/{trackId}": {
+      "schema": { "$ref": "#/entities/LikedTrack" },
+      "description": "User's liked YouTube tracks."
+    },
+    "/users/{userId}/playlists/{playlistId}": {
+      "schema": { "$ref": "#/entities/UserPlaylist" },
+      "description": "User's custom playlists and AI cover thumbnails."
+    },
+    "/blends/{blendId}": {
+      "schema": { "$ref": "#/entities/BlendRoom" },
+      "description": "Collaborative Blend rooms keyed by 6-character invite code."
+    }
+  }
+}

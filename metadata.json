@@ -1,0 +1,6 @@
+{
+  "name": "Yılmazın Müziği",
+  "description": "YouTube API ve klip oynatıcılı, No.1, Motive ve Şam vitrinli, Blend, 5-bant ekolayzır, canlı Google Arama keşfi ve 1K–4K AI kapak stüdyolu Spotify tarzı müzik uygulaması.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
